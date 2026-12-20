@@ -35,7 +35,7 @@
       padding: 10px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
     }
     .title { font-size: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-    .meta { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+    .meta { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 2px; cursor: pointer; }
     .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; box-shadow: 0 0 8px var(--ok); }
     .tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.04); padding: 3px; border-radius: 10px; border: 1px solid var(--line); }
     .tabs button {
@@ -90,7 +90,7 @@
     <div class="top">
       <div>
         <div class="title"><span class="dot"></span>FLOP · G_n / h</div>
-        <div class="meta" id="updatedTxt">Chargement…</div>
+        <div class="meta" id="updatedTxt" onclick="load()" title="Toucher pour actualiser">Chargement…</div>
       </div>
       <div class="tabs">
         <button data-h="1" onclick="setWin(1)">1h</button>
@@ -374,7 +374,7 @@
         declaredData = d.declared || null;
         document.getElementById("blkTxt").textContent = d.lastBlock ? `Bloc #${d.lastBlock}` : "Bloc #—";
         document.getElementById("updatedTxt").textContent = d.updatedAt
-          ? "Maj " + new Date(d.updatedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+          ? "Maj " + new Date(d.updatedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " ↻"
           : "En attente du 1er scan";
         renderAll();
       } catch (e) {
@@ -385,6 +385,7 @@
     bindPointer("cM1", "m1");
     bindPointer("cM2", "m2");
     window.addEventListener("resize", renderAll);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
     load();
     setInterval(load, 60_000);
   </script>

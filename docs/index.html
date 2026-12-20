@@ -350,11 +350,26 @@
       c.addEventListener("touchend", () => { hover[which] = -1; renderAll(); });
     }
 
+    const RAW_DATA_URL = "https://raw.githubusercontent.com/snaupa87/flop-gn-mobile/main/docs/data.json";
+
+    async function fetchLatestJson() {
+      const urls = [RAW_DATA_URL + "?t=" + Date.now(), "./data.json?t=" + Date.now()];
+      let lastErr = null;
+      for (const u of urls) {
+        try {
+          const r = await fetch(u, { cache: "no-store" });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return await r.json();
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error("Impossible de charger data.json");
+    }
+
     async function load() {
       try {
-        const r = await fetch("./data.json?t=" + Date.now(), { cache: "no-store" });
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        const d = await r.json();
+        const d = await fetchLatestJson();
         allPts = Array.isArray(d.points) ? d.points : [];
         declaredData = d.declared || null;
         document.getElementById("blkTxt").textContent = d.lastBlock ? `Bloc #${d.lastBlock}` : "Bloc #—";

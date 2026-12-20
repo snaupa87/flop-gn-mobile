@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#050810" />
+  <title>FLOP · G_n/h Mobile</title>
+  <style>
+    :root {
+      --bg: #050810;
+      --card: rgba(15, 22, 38, 0.92);
+      --line: rgba(120, 152, 214, 0.18);
+      --text: #eef4ff;
+      --muted: #8395bb;
+      --m1: #a284ff;
+      --m2: #3dd6ff;
+      --ok: #2ee59d;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(600px 360px at 10% -10%, rgba(162, 132, 255, 0.16), transparent 60%),
+        radial-gradient(600px 360px at 95% 10%, rgba(61, 214, 255, 0.14), transparent 60%),
+        var(--bg);
+      padding: env(safe-area-inset-top, 12px) 12px 24px;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
+    }
+    .title { font-size: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .meta { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; box-shadow: 0 0 8px var(--ok); }
+    .tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.04); padding: 3px; border-radius: 10px; border: 1px solid var(--line); }
+    .tabs button {
+      border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700;
+      padding: 6px 10px; border-radius: 8px; cursor: pointer;
+    }
+    .tabs button.active { background: rgba(61, 214, 255, 0.22); color: var(--text); }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.36);
+    }
+    .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .tag { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .tag.m1 { color: var(--m1); }
+    .tag.m2 { color: var(--m2); }
+    .val { font-family: var(--mono); font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+    .sub { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+    .stats { display: flex; gap: 12px; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .stats b { color: var(--text); }
+    .chart-box { position: relative; width: 100%; height: 175px; touch-action: pan-y; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .tip {
+      position: absolute; top: 6px; left: 8px; pointer-events: none; display: none;
+      background: rgba(5, 8, 16, 0.92); border: 1px solid var(--line); border-radius: 8px;
+      padding: 4px 8px; font-family: var(--mono); font-size: 11px; color: var(--text);
+    }
+    .foot {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--line);
+      font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+    }
+    .foot b { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="title"><span class="dot"></span>FLOP · G_n / h</div>
+        <div class="meta" id="updatedTxt">Chargement…</div>
+      </div>
+      <div class="tabs">
+        <button data-h="1" onclick="setWin(1)">1h</button>
+        <button data-h="6" class="active" onclick="setWin(6)">6h</button>
+        <button data-h="24" onclick="setWin(24)">24h</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="head">
+        <div>
+          <div class="tag m1">Miner 1 · RTX 5090 · 8B</div>
+          <div class="val" id="m1Val" style="color:var(--m1)">—</div>
+        </div>
+        <div class="sub" id="m1Sub">—</div>
+      </div>
+      <div class="stats" id="m1Stats"></div>
+      <div class="chart-box">
+        <canvas id="cM1"></canvas>
+        <div class="tip" id="tipM1"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="head">
+        <div>
+          <div class="tag m2">Miner 2 · RTX 3090 · 4B</div>
+          <div class="val" id="m2Val" style="color:var(--m2)">—</div>
+        </div>
+        <div class="sub" id="m2Sub">—</div>
+      </div>
+      <div class="stats" id="m2Stats"></div>
+      <div class="chart-box">
+        <canvas id="cM2"></canvas>
+        <div class="tip" id="tipM2"></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>Total flotte : <b id="totVal">—</b></span>
+      <span id="blkTxt">Bloc #—</span>
+    </div>
+  </div>
+
+  <script>
+    let allPts = [];
+    let winHours = 6;
+    const hover = { m1: -1, m2: -1 };
+
+    function fmtGn(v) {
+      if (v == null || !Number.isFinite(Number(v))) return "—";
+      const n = Number(v);
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + " G";
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + " M";
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + " k";
+      return String(Math.round(n));
+    }
+
+    function fmtTime(ts) {
+      return new Date(ts).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function setWin(h) {
+      winHours = h;
+      document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", Number(b.dataset.h) === h));
+      renderAll();
+    }
+
+    function filteredPts() {
+      if (!allPts.length) return [];
+      const lastTs = allPts[allPts.length - 1].ts;
+      const cut = lastTs - winHours * 3600000;
+      const f = allPts.filter((p) => p.ts >= cut);
+      return f.length >= 2 ? f : allPts.slice(-2);
+    }
+
+    function drawChart(canvasId, tipId, pts, key, sessKey, color, hoverIdx) {
+      const canvas = document.getElementById(canvasId);
+      const tipEl = document.getElementById(tipId);
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(200, Math.round(rect.width));
+      const h = Math.max(120, Math.round(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      if (!pts.length) {
+        ctx.fillStyle = "#8395bb";
+        ctx.font = "12px monospace";
+        ctx.fillText("En attente de données…", 12, h / 2);
+        return;
+      }
+
+      const padL = 42, padR = 10, padT = 14, padB = 22;
+      const cw = w - padL - padR;
+      const ch = h - padT - padB;
+      const vals = pts.map((p) => Number(p[key] || 0));
+      const maxV = Math.max(1e6, ...vals) * 1.12;
+      const tMin = pts[0].ts;
+      const tSpan = Math.max(1, pts[pts.length - 1].ts - tMin);
+
+      const xAt = (ts) => padL + ((ts - tMin) / tSpan) * cw;
+      const yAt = (v) => padT + ch - (v / maxV) * ch;
+
+      // Grid
+      ctx.strokeStyle = "rgba(130, 160, 220, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#8395bb";
+      ctx.font = "10px ui-monospace, monospace";
+      for (let i = 0; i <= 3; i++) {
+        const frac = i / 3;
+        const y = padT + ch * frac;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const label = ((maxV * (1 - frac)) / 1e6).toFixed(0) + "M";
+        ctx.fillText(label, 4, y + 3);
+      }
+
+      // X labels
+      const ticks = Math.min(4, pts.length);
+      for (let i = 0; i < ticks; i++) {
+        const idx = ticks === 1 ? 0 : Math.round((i / (ticks - 1)) * (pts.length - 1));
+        const x = xAt(pts[idx].ts);
+        ctx.fillText(fmtTime(pts[idx].ts), Math.min(w - 38, Math.max(padL, x - 14)), h - 6);
+      }
+
+      // Area fill
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + ch);
+      grad.addColorStop(0, color + "55");
+      grad.addColorStop(1, color + "00");
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = xAt(p.ts), y = yAt(Number(p[key] || 0));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(xAt(pts[pts.length - 1].ts), padT + ch);
+      ctx.lineTo(xAt(pts[0].ts), padT + ch);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Line
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = xAt(p.ts), y = yAt(Number(p[key] || 0));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      // Hover / touch marker
+      if (hoverIdx >= 0 && hoverIdx < pts.length) {
+        const p = pts[hoverIdx];
+        const x = xAt(p.ts), y = yAt(Number(p[key] || 0));
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ch); ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+        tipEl.style.display = "block";
+        tipEl.textContent = `${fmtTime(p.ts)} · ${fmtGn(p[key])}/h (${p[sessKey] ?? 0} sett/h)`;
+      } else {
+        tipEl.style.display = "none";
+      }
+    }
+
+    function renderStats(elId, pts, key) {
+      const el = document.getElementById(elId);
+      if (!pts.length) { el.innerHTML = ""; return; }
+      const vals = pts.map((p) => Number(p[key] || 0));
+      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const mx = Math.max(...vals);
+      const mn = Math.min(...vals);
+      el.innerHTML = `<span>Moy: <b>${fmtGn(avg)}/h</b></span><span>Max: <b>${fmtGn(mx)}/h</b></span><span>Min: <b>${fmtGn(mn)}/h</b></span>`;
+    }
+
+    function renderAll() {
+      const pts = filteredPts();
+      const last = allPts[allPts.length - 1];
+      if (last) {
+        document.getElementById("m1Val").textContent = fmtGn(last.m1GnH) + " /h";
+        document.getElementById("m1Sub").textContent = `${last.m1SessH ?? 0} settles/h`;
+        document.getElementById("m2Val").textContent = fmtGn(last.m2GnH) + " /h";
+        document.getElementById("m2Sub").textContent = `${last.m2SessH ?? 0} settles/h`;
+        document.getElementById("totVal").textContent = fmtGn((last.m1GnH || 0) + (last.m2GnH || 0)) + " /h";
+      }
+      renderStats("m1Stats", pts, "m1GnH");
+      renderStats("m2Stats", pts, "m2GnH");
+      drawChart("cM1", "tipM1", pts, "m1GnH", "m1SessH", "#a284ff", hover.m1);
+      drawChart("cM2", "tipM2", pts, "m2GnH", "m2SessH", "#3dd6ff", hover.m2);
+    }
+
+    function bindPointer(canvasId, which) {
+      const c = document.getElementById(canvasId);
+      const update = (clientX) => {
+        const pts = filteredPts();
+        if (!pts.length) return;
+        const r = c.getBoundingClientRect();
+        const padL = 42, padR = 10;
+        const frac = Math.min(1, Math.max(0, (clientX - r.left - padL) / Math.max(1, r.width - padL - padR)));
+        hover[which] = Math.round(frac * (pts.length - 1));
+        renderAll();
+      };
+      c.addEventListener("mousemove", (e) => update(e.clientX));
+      c.addEventListener("mouseleave", () => { hover[which] = -1; renderAll(); });
+      c.addEventListener("touchstart", (e) => { if (e.touches[0]) update(e.touches[0].clientX); }, { passive: true });
+      c.addEventListener("touchmove", (e) => { if (e.touches[0]) update(e.touches[0].clientX); }, { passive: true });
+      c.addEventListener("touchend", () => { hover[which] = -1; renderAll(); });
+    }
+
+    async function load() {
+      try {
+        const r = await fetch("./data.json?t=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        allPts = Array.isArray(d.points) ? d.points : [];
+        document.getElementById("blkTxt").textContent = d.lastBlock ? `Bloc #${d.lastBlock}` : "Bloc #—";
+        document.getElementById("updatedTxt").textContent = d.updatedAt
+          ? "Maj " + new Date(d.updatedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+          : "En attente du 1er scan";
+        renderAll();
+      } catch (e) {
+        document.getElementById("updatedTxt").textContent = "Erreur chargement (" + e.message + ")";
+      }
+    }
+
+    bindPointer("cM1", "m1");
+    bindPointer("cM2", "m2");
+    window.addEventListener("resize", renderAll);
+    load();
+    setInterval(load, 60_000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "flop-gn-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "update": "node scripts/update-gn.mjs"
+  },
+  "dependencies": {
+    "@polkadot/api": "^16.4.0"
+  }
+}

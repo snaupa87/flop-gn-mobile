@@ -16,10 +16,14 @@ const WATCHED = new Map([
 
 const MAX_RETENTION_MS = 26 * 3_600_000;
 const POINT_RETENTION_MS = 24 * 3_600_000;
-const MAX_CATCHUP_BLOCKS = 1800; // ~45 min max per run to keep Actions fast (~30s)
+const MAX_CATCHUP_BLOCKS = 1800; // ~45 min max per run to keep Actions fast
 const FIRST_RUN_BLOCKS = 900;    // ~22 min on cold start
 const PRE_OPEN_BLOCKS = 300;     // ~7 min lookback for ChannelOpened matching
-const BATCH_SIZE = 20;
+const BATCH_SIZE = 8;
+const BATCH_PAUSE_MS = 80;
+const RPC_TIMEOUT_MS = 20_000;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const DEFAULT_DECLARED = {
   m1: { capGflopsPerSec: 97597, tflops: 97.60, verifiedJobs: 64 },
@@ -107,14 +111,11 @@ function computeRolling1h(settledMap, nowMs, coverageMs) {
   };
 }
 
-async function scanRange(api, state, fromBlock, toBlock, opensOnly = false) {
-  let caught = 0;
-  for (let b = fromBlock; b <= toBlock; b += BATCH_SIZE) {
-    const nums = [];
-    for (let k = b; k < Math.min(b + BATCH_SIZE, toBlock + 1); k++) nums.push(k);
-    const hashes = await Promise.all(nums.map((n) => api.rpc.chain.getBlockHash(n)));
-    const payloads = await Promise.all(
-      hashes.map(async (h) => {
+async function fetchBatch(api, nums, opensOnly) {
+  const hashes = await Promise.all(nums.map((n) => api.rpc.chain.getBlockHash(n)));
+  return Promise.all(
+    hashes.map(async (h) => {
+      try {
         const apiAt = await api.at(h);
         if (opensOnly) {
           const evs = await apiAt.query.system.events().catch(() => []);
@@ -125,8 +126,35 @@ async function scanRange(api, state, fromBlock, toBlock, opensOnly = false) {
           apiAt.query.system.events().catch(() => []),
         ]);
         return { ts: ts ? ts.toNumber() : Date.now(), evs };
-      })
-    );
+      } catch (e) {
+        const msg = String(e?.message || e);
+        if (/discarded|UnknownBlock|4003/i.test(msg)) {
+          return { ts: Date.now(), evs: [] };
+        }
+        throw e;
+      }
+    })
+  );
+}
+
+async function scanRange(api, state, fromBlock, toBlock, opensOnly = false) {
+  let caught = 0;
+  for (let b = fromBlock; b <= toBlock; b += BATCH_SIZE) {
+    const nums = [];
+    for (let k = b; k < Math.min(b + BATCH_SIZE, toBlock + 1); k++) nums.push(k);
+
+    let payloads = null;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        payloads = await fetchBatch(api, nums, opensOnly);
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (attempt < 3) await sleep(1200 * attempt);
+      }
+    }
+    if (!payloads) throw lastErr || new Error(`Batch #${nums[0]}..#${nums[nums.length - 1]} failed`);
 
     for (let i = 0; i < nums.length; i++) {
       const blockTs = payloads[i].ts;
@@ -152,17 +180,21 @@ async function scanRange(api, state, fromBlock, toBlock, opensOnly = false) {
         }
       }
     }
+    if (b + BATCH_SIZE <= toBlock) await sleep(BATCH_PAUSE_MS);
   }
   return caught;
 }
 
-async function main() {
+async function runOnce() {
   const t0 = Date.now();
   const state = loadState();
-  const provider = new WsProvider(RPC_URL, 3000);
-  const api = await ApiPromise.create({ provider, noInitWarn: true });
-
+  const provider = new WsProvider(RPC_URL, 2500, {}, RPC_TIMEOUT_MS);
+  let api = null;
   try {
+    api = await Promise.race([
+      ApiPromise.create({ provider, noInitWarn: true }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("RPC connect timeout (25s)")), 25_000)),
+    ]);
     const finHash = await api.rpc.chain.getFinalizedHead();
     const finHdr = await api.rpc.chain.getHeader(finHash);
     const head = finHdr.number.toNumber();
@@ -236,8 +268,24 @@ async function main() {
       `OK #${head} | caught=${caught} | M1=${(r1.gnH / 1e6).toFixed(2)}M/h (${r1.sessH}) | M2=${(r2.gnH / 1e6).toFixed(2)}M/h (${r2.sessH}) | pts=${state.points.length} | ${dur}s`
     );
   } finally {
-    await api.disconnect().catch(() => {});
+    if (api) await api.disconnect().catch(() => {});
+    else await provider.disconnect().catch(() => {});
   }
+}
+
+async function main() {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await runOnce();
+      return;
+    } catch (e) {
+      lastErr = e;
+      console.warn(`Attempt ${attempt}/3 failed: ${e?.message || e}`);
+      if (attempt < 3) await sleep(4000 * attempt);
+    }
+  }
+  throw lastErr;
 }
 
 main()

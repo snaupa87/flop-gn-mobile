@@ -38,4 +38,5 @@ jobs:
           git add docs/data.json
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "chore: update M1/M2 G_n curves"
+          git pull --rebase origin main || true
           git push

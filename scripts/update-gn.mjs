@@ -21,6 +21,13 @@ const FIRST_RUN_BLOCKS = 900;    // ~22 min on cold start
 const PRE_OPEN_BLOCKS = 300;     // ~7 min lookback for ChannelOpened matching
 const BATCH_SIZE = 20;
 
+const DEFAULT_DECLARED = {
+  m1: { capGflopsPerSec: 97597, tflops: 97.60, verifiedJobs: 64 },
+  m2: { capGflopsPerSec: 33414, tflops: 33.41, verifiedJobs: 64 },
+  totalGflopsPerSec: 131011,
+  totalTflops: 131.01,
+};
+
 function loadState() {
   try {
     if (fs.existsSync(DATA_FILE)) {
@@ -28,6 +35,7 @@ function loadState() {
       return {
         lastBlock: Number.isInteger(raw?.lastBlock) ? raw.lastBlock : 0,
         updatedAt: raw?.updatedAt || null,
+        declared: raw?.declared && typeof raw.declared === "object" ? raw.declared : { ...DEFAULT_DECLARED },
         channelOwners: raw?.channelOwners && typeof raw.channelOwners === "object" ? raw.channelOwners : {},
         settled: {
           m1: raw?.settled?.m1 && typeof raw.settled.m1 === "object" ? raw.settled.m1 : {},
@@ -42,9 +50,41 @@ function loadState() {
   return {
     lastBlock: 0,
     updatedAt: null,
+    declared: { ...DEFAULT_DECLARED },
     channelOwners: {},
     settled: { m1: {}, m2: {} },
     points: [],
+  };
+}
+
+async function fetchDeclaredCaps(api, prevDeclared) {
+  const prev = prevDeclared || DEFAULT_DECLARED;
+  const out = {
+    m1: { ...(prev.m1 || DEFAULT_DECLARED.m1) },
+    m2: { ...(prev.m2 || DEFAULT_DECLARED.m2) },
+  };
+  if (api?.query?.hwCalibration?.benchmarkBurstCaps) {
+    for (const [addr, key] of WATCHED.entries()) {
+      try {
+        const c = (await api.query.hwCalibration.benchmarkBurstCaps(addr)).toJSON();
+        const cap = Number(c?.capGflopsPerSec || 0);
+        if (cap > 0) {
+          out[key] = {
+            capGflopsPerSec: Math.round(cap),
+            tflops: Number((cap / 1000).toFixed(2)),
+            verifiedJobs: Number(c?.verifiedJobs || 0),
+          };
+        }
+      } catch {
+        // keep previous value on transient RPC error
+      }
+    }
+  }
+  const totalGflopsPerSec = (out.m1.capGflopsPerSec || 0) + (out.m2.capGflopsPerSec || 0);
+  return {
+    ...out,
+    totalGflopsPerSec,
+    totalTflops: Number((totalGflopsPerSec / 1000).toFixed(2)),
   };
 }
 
@@ -150,6 +190,7 @@ async function main() {
 
     console.log(`Scanning #${startBlock}..#${head} (${head - startBlock + 1} blocks)...`);
     const caught = await scanRange(api, state, startBlock, head, false);
+    state.declared = await fetchDeclaredCaps(api, state.declared);
     state.lastBlock = head;
     state.updatedAt = new Date(headTs).toISOString();
 

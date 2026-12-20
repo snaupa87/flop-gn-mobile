@@ -52,7 +52,22 @@
     .tag.m1 { color: var(--m1); }
     .tag.m2 { color: var(--m2); }
     .val { font-family: var(--mono); font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-    .sub { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+    .sub { font-family: var(--mono); font-size: 11.5px; color: var(--muted); text-align: right; }
+    .decl-pill {
+      display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 6px;
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--text);
+    }
+    .parc-card {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      background: linear-gradient(135deg, rgba(162, 132, 255, 0.12), rgba(15, 22, 38, 0.94) 50%, rgba(61, 214, 255, 0.12));
+      border: 1px solid rgba(120, 168, 235, 0.28); border-radius: 16px; padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.36);
+    }
+    .parc-col { display: flex; flex-direction: column; gap: 2px; }
+    .parc-lbl { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .parc-val { font-family: var(--mono); font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ok); }
+    .parc-sub { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
     .stats { display: flex; gap: 12px; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 8px; }
     .stats b { color: var(--text); }
     .chart-box { position: relative; width: 100%; height: 175px; touch-action: pan-y; }
@@ -84,13 +99,29 @@
       </div>
     </div>
 
+    <div class="parc-card">
+      <div class="parc-col">
+        <div class="parc-lbl">Total parc déclaré</div>
+        <div class="parc-val" id="parcTfVal">—</div>
+        <div class="parc-sub" id="parcTfSub">M1 — + M2 —</div>
+      </div>
+      <div class="parc-col" style="text-align:right;">
+        <div class="parc-lbl">Production flotte (1 h)</div>
+        <div class="parc-val" id="parcGnVal" style="color:var(--text);">—</div>
+        <div class="parc-sub" id="parcGnSub">— settles/h</div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="head">
         <div>
           <div class="tag m1">Miner 1 · RTX 5090 · 8B</div>
           <div class="val" id="m1Val" style="color:var(--m1)">—</div>
         </div>
-        <div class="sub" id="m1Sub">—</div>
+        <div class="sub">
+          <div id="m1Sub">—</div>
+          <div class="decl-pill" id="m1Decl">Déclaré : —</div>
+        </div>
       </div>
       <div class="stats" id="m1Stats"></div>
       <div class="chart-box">
@@ -105,7 +136,10 @@
           <div class="tag m2">Miner 2 · RTX 3090 · 4B</div>
           <div class="val" id="m2Val" style="color:var(--m2)">—</div>
         </div>
-        <div class="sub" id="m2Sub">—</div>
+        <div class="sub">
+          <div id="m2Sub">—</div>
+          <div class="decl-pill" id="m2Decl">Déclaré : —</div>
+        </div>
       </div>
       <div class="stats" id="m2Stats"></div>
       <div class="chart-box">
@@ -115,15 +149,21 @@
     </div>
 
     <div class="foot">
-      <span>Total flotte : <b id="totVal">—</b></span>
+      <span>Parc : <b id="totVal">—</b></span>
       <span id="blkTxt">Bloc #—</span>
     </div>
   </div>
 
   <script>
     let allPts = [];
+    let declaredData = null;
     let winHours = 6;
     const hover = { m1: -1, m2: -1 };
+
+    function fmtTflops(tf) {
+      if (tf == null || !Number.isFinite(Number(tf))) return "—";
+      return Number(tf).toFixed(2) + " TF";
+    }
 
     function fmtGn(v) {
       if (v == null || !Number.isFinite(Number(v))) return "—";
@@ -261,12 +301,30 @@
     function renderAll() {
       const pts = filteredPts();
       const last = allPts[allPts.length - 1];
+      const d = declaredData || { m1: { tflops: 97.60, capGflopsPerSec: 97597 }, m2: { tflops: 33.41, capGflopsPerSec: 33414 }, totalTflops: 131.01, totalGflopsPerSec: 131011 };
+      const tf1 = d.m1?.tflops ?? (d.m1?.capGflopsPerSec ? d.m1.capGflopsPerSec / 1000 : null);
+      const tf2 = d.m2?.tflops ?? (d.m2?.capGflopsPerSec ? d.m2.capGflopsPerSec / 1000 : null);
+      const tfTot = d.totalTflops ?? ((tf1 || 0) + (tf2 || 0));
+
+      document.getElementById("m1Decl").textContent = `Déclaré : ${fmtTflops(tf1)}`;
+      document.getElementById("m2Decl").textContent = `Déclaré : ${fmtTflops(tf2)}`;
+      document.getElementById("parcTfVal").textContent = `${Number(tfTot).toFixed(2)} TFLOPS`;
+      document.getElementById("parcTfSub").textContent = `M1 ${fmtTflops(tf1)} + M2 ${fmtTflops(tf2)}`;
+
       if (last) {
-        document.getElementById("m1Val").textContent = fmtGn(last.m1GnH) + " /h";
-        document.getElementById("m1Sub").textContent = `${last.m1SessH ?? 0} settles/h`;
-        document.getElementById("m2Val").textContent = fmtGn(last.m2GnH) + " /h";
-        document.getElementById("m2Sub").textContent = `${last.m2SessH ?? 0} settles/h`;
-        document.getElementById("totVal").textContent = fmtGn((last.m1GnH || 0) + (last.m2GnH || 0)) + " /h";
+        const g1 = Number(last.m1GnH || 0);
+        const g2 = Number(last.m2GnH || 0);
+        const s1 = Number(last.m1SessH ?? 0);
+        const s2 = Number(last.m2SessH ?? 0);
+        document.getElementById("m1Val").textContent = fmtGn(g1) + " /h";
+        document.getElementById("m1Sub").textContent = `${s1} settles/h`;
+        document.getElementById("m2Val").textContent = fmtGn(g2) + " /h";
+        document.getElementById("m2Sub").textContent = `${s2} settles/h`;
+        document.getElementById("parcGnVal").textContent = fmtGn(g1 + g2) + " /h";
+        document.getElementById("parcGnSub").textContent = `${s1 + s2} settles/h au total`;
+        document.getElementById("totVal").textContent = `${Number(tfTot).toFixed(2)} TF · ${fmtGn(g1 + g2)}/h`;
+      } else {
+        document.getElementById("totVal").textContent = `${Number(tfTot).toFixed(2)} TFLOPS`;
       }
       renderStats("m1Stats", pts, "m1GnH");
       renderStats("m2Stats", pts, "m2GnH");
@@ -298,6 +356,7 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         const d = await r.json();
         allPts = Array.isArray(d.points) ? d.points : [];
+        declaredData = d.declared || null;
         document.getElementById("blkTxt").textContent = d.lastBlock ? `Bloc #${d.lastBlock}` : "Bloc #—";
         document.getElementById("updatedTxt").textContent = d.updatedAt
           ? "Maj " + new Date(d.updatedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })

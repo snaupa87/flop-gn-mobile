@@ -29,9 +29,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const DEFAULT_DECLARED = {
   m1: { capGflopsPerSec: 97597, tflops: 97.6, verifiedJobs: 64 },
-  m2: { capGflopsPerSec: 33414, tflops: 33.41, verifiedJobs: 64 },
-  totalGflopsPerSec: 131011,
-  totalTflops: 131.01,
+  m2: { capGflopsPerSec: 0, tflops: 0, verifiedJobs: 0 },
+  totalGflopsPerSec: 97597,
+  totalTflops: 97.6,
 };
 
 function loadState() {
@@ -103,6 +103,8 @@ async function fetchDeclaredCaps(api, prevDeclared) {
             tflops: Number((cap / 1000).toFixed(2)),
             verifiedJobs: Number(c?.verifiedJobs || 0),
           };
+        } else {
+          out[key] = { capGflopsPerSec: 0, tflops: 0, verifiedJobs: 0 };
         }
       } catch {
         // keep previous value on transient error

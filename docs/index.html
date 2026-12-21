@@ -115,7 +115,7 @@
     <div class="card">
       <div class="head">
         <div>
-          <div class="tag m1">Miner 1 · RTX 5090 · 8B · Exp 12</div>
+          <div class="tag m1">Miner 1 · RTX 5090 · 8B · Exp 12.1</div>
           <div class="val" id="m1Val" style="color:var(--m1)">—</div>
         </div>
         <div class="sub">
@@ -133,7 +133,7 @@
     <div class="card">
       <div class="head">
         <div>
-          <div class="tag m2">Miner 2 · RTX 4090 · 4B · Exp 12</div>
+          <div class="tag m2" style="color:var(--muted);">Miner 2 · En pause (wallet conservé)</div>
           <div class="val" id="m2Val" style="color:var(--m2)">—</div>
         </div>
         <div class="sub">
@@ -301,15 +301,15 @@
     function renderAll() {
       const pts = filteredPts();
       const last = allPts[allPts.length - 1];
-      const d = declaredData || { m1: { tflops: 97.60, capGflopsPerSec: 97597 }, m2: { tflops: 33.41, capGflopsPerSec: 33414 }, totalTflops: 131.01, totalGflopsPerSec: 131011 };
+      const d = declaredData || { m1: { tflops: 97.60, capGflopsPerSec: 97597 }, m2: { tflops: 0, capGflopsPerSec: 0 }, totalTflops: 97.60, totalGflopsPerSec: 97597 };
       const tf1 = d.m1?.tflops ?? (d.m1?.capGflopsPerSec ? d.m1.capGflopsPerSec / 1000 : null);
-      const tf2 = d.m2?.tflops ?? (d.m2?.capGflopsPerSec ? d.m2.capGflopsPerSec / 1000 : null);
+      const tf2 = d.m2?.tflops ?? (d.m2?.capGflopsPerSec ? d.m2.capGflopsPerSec / 1000 : 0);
       const tfTot = d.totalTflops ?? ((tf1 || 0) + (tf2 || 0));
 
       document.getElementById("m1Decl").textContent = `Déclaré : ${fmtTflops(tf1)}`;
-      document.getElementById("m2Decl").textContent = `Déclaré : ${fmtTflops(tf2)}`;
+      document.getElementById("m2Decl").textContent = tf2 > 0 ? `Déclaré : ${fmtTflops(tf2)}` : "En pause · 0.00 TF";
       document.getElementById("parcTfVal").textContent = `${Number(tfTot).toFixed(2)} TFLOPS`;
-      document.getElementById("parcTfSub").textContent = `M1 ${fmtTflops(tf1)} + M2 ${fmtTflops(tf2)}`;
+      document.getElementById("parcTfSub").textContent = tf2 > 0 ? `M1 ${fmtTflops(tf1)} + M2 ${fmtTflops(tf2)}` : `M1 ${fmtTflops(tf1)} · M2 en pause`;
 
       if (last) {
         const g1 = Number(last.m1GnH || 0);
